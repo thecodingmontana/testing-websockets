@@ -33,7 +33,7 @@ export function connectSocket(options: ConnectOptions): TypedClientSocket {
 
   socket = io(url, {
     path: "/api/socket/socket.io",
-    transports: ["websocket", "polling"],
+    transports: ["websocket"],
     auth: {
       userId: options.userId,
       username: options.username,
