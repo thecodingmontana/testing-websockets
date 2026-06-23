@@ -21,7 +21,7 @@ async function main() {
   // Attach Socket.IO — must happen BEFORE httpServer.listen()
   const io = createIO(httpServer);
 
-  console.log(`[socket.io] server attached, transports: websocket + polling`);
+  console.log(`[socket.io] server attached`);
 
   httpServer.listen(port, hostname, () => {
     console.log(`[next.js]   ready on http://${hostname}:${port}`);

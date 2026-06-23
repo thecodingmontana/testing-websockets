@@ -32,12 +32,12 @@ export function connectSocket(options: ConnectOptions): TypedClientSocket {
       : "http://localhost:3000");
 
   socket = io(url, {
-    // Auth payload → available as socket.handshake.auth on the server
+    path: "/api/socket/socket.io",
+    transports: ["websocket"],
     auth: {
       userId: options.userId,
       username: options.username,
     },
-    transports: ["websocket", "polling"],
     autoConnect: true,
     reconnection: true,
     reconnectionAttempts: 5,

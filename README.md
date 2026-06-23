@@ -3,10 +3,24 @@
 A production-ready Socket.IO integration for Next.js 16 App Router with full
 TypeScript coverage across **Server Components, API Routes, and Client Components**.
 
+## Architecture
+
+Two entry points coexist:
+
+| Environment | Entry point | What it does |
+|---|---|---|
+| **Local dev** | `server.ts` | Custom HTTP server booting Next.js + Socket.IO together |
+| **Vercel** | `pages/api/socket.js` | Exports raw `http.Server` — Vercel detects it and handles WebSocket upgrades natively |
+
+The client always connects to `/api/socket/socket.io` with `transports: ["websocket"]`.
+On Vercel, the path is handled by the Pages Router route. In local dev, the custom
+`server.ts` serves it.
+
 ## Project structure
 
 ```
-├── server.ts                        # Custom HTTP server — boots Next.js + Socket.IO
+├── server.ts                        # Custom HTTP server (local dev only)
+├── pages/api/socket.js              # Vercel-native Socket.IO endpoint (deployment)
 │
 ├── lib/socket/
 │   ├── types.ts                     # ← SINGLE SOURCE OF TRUTH for all events & payloads
@@ -21,12 +35,17 @@ TypeScript coverage across **Server Components, API Routes, and Client Component
 ├── components/
 │   └── chat-room.tsx                # "use client" — consumes useChat
 │
-└── app/
-    ├── page.tsx                     # Redirects to /chat/general
-    ├── chat/[roomId]/page.tsx       # Server Component — calls getIO() for SSR
-    └── api/
-        ├── broadcast/route.ts       # POST — push event from server via getIO()
-        └── rooms/[roomId]/route.ts  # GET  — live user list via getIO()
+├── lib/
+│   └── identity.ts                  # Stable per-browser userId (localStorage)
+│
+├── app/
+│   ├── page.tsx                     # Redirects to /chat/general
+│   ├── chat/[roomId]/page.tsx       # Server Component — fetches initial users via getIO()
+│   └── api/
+│       ├── broadcast/route.ts       # POST — push event from server via getIO()
+│       └── rooms/[roomId]/route.ts  # GET  — live user list via getIO()
+│
+└── vercel.json                      # Fluid compute enabled
 ```
 
 ## How to use `getIO()` anywhere on the server
@@ -71,16 +90,16 @@ npm run dev      # runs tsx watch server.ts
 
 Visit: http://localhost:3000/chat/general
 
-## Production
+## Deploy to Vercel
 
 ```bash
-npm run build
-# Then compile server.ts with tsc or esbuild, then:
-node dist/server.js
+vercel deploy
 ```
 
-On **Vercel** (WebSocket public beta as of June 2026): deploy normally.
-The `server.ts` custom server pattern works with Vercel's Fluid Compute.
+Fluid compute (required for WebSockets) is enabled via `vercel.json`.
+On Vercel, `pages/api/socket.js` exports an `http.Server` — Vercel detects this
+natively and handles WebSocket upgrades. The `server.ts` file is ignored during
+deployment.
 
 For **Redis adapter** (multi-instance scaling):
 ```bash

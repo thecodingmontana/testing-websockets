@@ -22,8 +22,9 @@ declare global {
 }
 
 /**
- * Call this once in server.ts when the HTTP server starts.
+ * Call this once from the /api/socket route at module load time.
  * Attaches Socket.IO to the HTTP server and registers all event handlers.
+ * The server is exported as the route's default — Vercel handles the rest.
  */
 export function createIO(httpServer: http.Server): TypedIO {
   if (global.__socketIO) return global.__socketIO;
@@ -57,7 +58,7 @@ export function getIO(): TypedIO {
   if (!global.__socketIO) {
     throw new Error(
       "[socket/server] IO not initialised. " +
-        "Make sure you're running Next.js via server.ts, not `next start`.",
+        "Make sure a WebSocket has connected to /api/socket at least once.",
     );
   }
   return global.__socketIO;
@@ -143,7 +144,8 @@ function registerHandlers(io: TypedIO) {
           sentAt: new Date().toISOString(),
         };
 
-        // Broadcast to everyone in the room INCLUDING sender
+        // Persist, then broadcast to everyone in the room INCLUDING sender
+        pushMessage(roomId, message);
         io.to(roomId).emit("chat:message", message);
 
         ack({ ok: true, data: { message } });
