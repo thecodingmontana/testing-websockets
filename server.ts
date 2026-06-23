@@ -18,6 +18,11 @@ async function main() {
     handle(req, res, parsedUrl);
   });
 
+  // Log upgrade requests for debugging
+  httpServer.on("upgrade", (req) => {
+    console.log(`[upgrade] ${req.method} ${req.url}`);
+  });
+
   // Attach Socket.IO — must happen BEFORE httpServer.listen()
   const io = createIO(httpServer);
 

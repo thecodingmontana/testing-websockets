@@ -35,11 +35,11 @@ export function createIO(httpServer: http.Server): TypedIO {
     types.InterServerEvents,
     types.SocketData
   >(httpServer, {
+    path: "/api/socket/socket.io",
     cors: {
       origin: process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
       methods: ["GET", "POST"],
     },
-    // Prefer WebSocket, fall back to polling (Vercel Fluid Compute supports both)
     transports: ["websocket", "polling"],
   });
 
@@ -92,7 +92,9 @@ function registerHandlers(io: TypedIO) {
     socket.data.userId = userId;
     socket.data.username = username;
 
-    console.log(`[socket] connected  id=${socket.id} user=${username}`);
+    console.log(
+      `[socket] connected  id=${socket.id} user=${username} path=${socket.handshake.url}`,
+    );
 
     // room:join
     socket.on("room:join", async ({ roomId, username: uname }, ack) => {

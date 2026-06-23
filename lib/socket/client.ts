@@ -33,7 +33,7 @@ export function connectSocket(options: ConnectOptions): TypedClientSocket {
 
   socket = io(url, {
     path: "/api/socket/socket.io",
-    transports: ["websocket"],
+    transports: ["websocket", "polling"],
     auth: {
       userId: options.userId,
       username: options.username,
@@ -51,7 +51,7 @@ export function connectSocket(options: ConnectOptions): TypedClientSocket {
       console.log("[socket] disconnected", reason),
     );
     socket.on("connect_error", (err) =>
-      console.error("[socket] error", err.message),
+      console.error("[socket] connect_error", err.message, err),
     );
   }
 
