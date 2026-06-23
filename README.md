@@ -1,36 +1,96 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Next.js 16 + Socket.IO — Type-safe real-time setup
 
-## Getting Started
+A production-ready Socket.IO integration for Next.js 16 App Router with full
+TypeScript coverage across **Server Components, API Routes, and Client Components**.
 
-First, run the development server:
+## Project structure
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```
+├── server.ts                        # Custom HTTP server — boots Next.js + Socket.IO
+│
+├── lib/socket/
+│   ├── types.ts                     # ← SINGLE SOURCE OF TRUTH for all events & payloads
+│   ├── server.ts                    # Typed IO singleton (server-side only)
+│   ├── client.ts                    # Typed socket client (client-side only)
+│   └── index.ts                     # Barrel re-export
+│
+├── hooks/
+│   ├── use-socket.ts                # Low-level: connection lifecycle
+│   └── use-chat.ts                  # High-level: join room, messages, typing
+│
+├── components/
+│   └── chat-room.tsx                # "use client" — consumes useChat
+│
+└── app/
+    ├── page.tsx                     # Redirects to /chat/general
+    ├── chat/[roomId]/page.tsx       # Server Component — calls getIO() for SSR
+    └── api/
+        ├── broadcast/route.ts       # POST — push event from server via getIO()
+        └── rooms/[roomId]/route.ts  # GET  — live user list via getIO()
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## How to use `getIO()` anywhere on the server
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```ts
+// In a Server Component
+import { getIO } from "@/lib/socket/server"
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+const io = getIO()
+const sockets = await io.in("general").fetchSockets()
 
-## Learn More
+// In an API Route / Server Action
+io.to("general").emit("chat:message", message)
+```
 
-To learn more about Next.js, take a look at the following resources:
+## How to use the typed client in a Client Component
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```tsx
+"use client"
+import { useChat } from "@/hooks/use-chat"
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+const { messages, sendMessage, startTyping } = useChat({
+  roomId: "general",
+  userId: session.user.id,
+  username: session.user.name,
+})
+```
 
-## Deploy on Vercel
+## Adding a new event (the correct workflow)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+1. **Add the payload type** in `lib/socket/types.ts`
+2. **Add to the event map** (`ServerToClientEvents` or `ClientToServerEvents`)
+3. **Handle on server** in `lib/socket/server.ts` → `registerHandlers()`
+4. **Emit/listen on client** — TypeScript will enforce the correct payload
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Getting started
+
+```bash
+npm install
+npm run dev      # runs tsx watch server.ts
+```
+
+Visit: http://localhost:3000/chat/general
+
+## Production
+
+```bash
+npm run build
+# Then compile server.ts with tsc or esbuild, then:
+node dist/server.js
+```
+
+On **Vercel** (WebSocket public beta as of June 2026): deploy normally.
+The `server.ts` custom server pattern works with Vercel's Fluid Compute.
+
+For **Redis adapter** (multi-instance scaling):
+```bash
+npm install @socket.io/redis-adapter ioredis
+```
+Then in `lib/socket/server.ts`:
+```ts
+import { createAdapter } from "@socket.io/redis-adapter"
+import { Redis } from "ioredis"
+const pub = new Redis(process.env.REDIS_URL!)
+const sub = pub.duplicate()
+io.adapter(createAdapter(pub, sub))
+```
